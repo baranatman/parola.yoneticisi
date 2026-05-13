@@ -2,6 +2,8 @@ import hashlib
 import json
 import os
 import re
+import tkinter as tk
+from tkinter import messagebox
 
 MASTER_DOSYA = "master.db"
 KASA_DOSYA = "kasa.json"
@@ -38,40 +40,9 @@ def parola_puani(parola):
         puan += 15
     return puan
 
-def sistem_kurulum():
-    if not os.path.exists(MASTER_DOSYA):
-        print("Sistem kurulumu")
-        sifre = input("Ana sifre belirleyin: ")
-
-        while not guvenlik_testi(sifre):
-            print("Ana sifre guclu degil.")
-            sifre = input("Yeni ana sifre belirleyin: ")
-
-        with open(MASTER_DOSYA, "w", encoding="utf-8") as f:
-            f.write(hashle(sifre))
-
-        print("Sistem kuruldu.")
-
-def giris_ekrani():
-    with open(MASTER_DOSYA, "r", encoding="utf-8") as f:
-        kayitli_hash = f.read()
-
-    for hak in range(3, 0, -1):
-        deneme = input(f"Ana sifre ({hak} hak): ")
-
-        if hashle(deneme) == kayitli_hash:
-            print("Giris basarili.")
-            return True
-
-        print("Hatali sifre.")
-
-    print("Erisim engellendi.")
-    return False
-
 def verileri_yukle():
     if not os.path.exists(KASA_DOSYA):
         return {}
-
     try:
         with open(KASA_DOSYA, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -82,117 +53,200 @@ def verileri_kaydet(veriler):
     with open(KASA_DOSYA, "w", encoding="utf-8") as f:
         json.dump(veriler, f, indent=4, ensure_ascii=False)
 
-def kayit_ekle():
-    veriler = verileri_yukle()
+class ParolaYoneticisi:
+    def __init__(self, pencere):
+        self.pencere = pencere
+        self.pencere.title("Parola Yöneticisi")
+        self.pencere.geometry("650x500")
+        self.giris_hakki = 3
+        self.giris_ekrani()
 
-    site = input("Site adi: ")
+    def temizle(self):
+        for widget in self.pencere.winfo_children():
+            widget.destroy()
 
-    if site in veriler:
-        print("Bu site zaten kayitli. Guncellemek icin 4. menuyu kullanin.")
-        return
+    def giris_ekrani(self):
+        self.temizle()
 
-    kullanici = input("Kullanici adi: ")
-    parola = input("Parola: ")
+        tk.Label(self.pencere, text="Parola Yöneticisi", font=("Arial", 18, "bold")).pack(pady=20)
 
-    if not guvenlik_testi(parola):
-        print("Parola guvenli degil.")
-        print("En az 8 karakter, buyuk harf, kucuk harf, rakam ve ozel karakter icermelidir.")
-        return
-
-    veriler[site] = {
-        "kullanici": kullanici,
-        "parola_hash": hashle(parola),
-        "guvenlik_puani": parola_puani(parola)
-    }
-
-    verileri_kaydet(veriler)
-    print("Kayit JSON dosyasina guvenli sekilde eklendi.")
-
-def kayitlari_listele():
-    veriler = verileri_yukle()
-
-    if not veriler:
-        print("Kayit bulunamadi.")
-        return
-
-    for site, bilgi in veriler.items():
-        print(f"Site: {site}")
-        print(f"Kullanici: {bilgi['kullanici']}")
-        print("Parola: Gizli olarak hashlenmistir")
-        print(f"Guvenlik Puani: {bilgi['guvenlik_puani']}")
-        print("-" * 30)
-
-def kayit_sil():
-    veriler = verileri_yukle()
-    site = input("Silinecek site adi: ")
-
-    if site in veriler:
-        del veriler[site]
-        verileri_kaydet(veriler)
-        print("Kayit silindi.")
-    else:
-        print("Boyle bir kayit bulunamadi.")
-
-def kayit_guncelle():
-    veriler = verileri_yukle()
-    site = input("Guncellenecek site adi: ")
-
-    if site not in veriler:
-        print("Boyle bir kayit bulunamadi.")
-        return
-
-    yeni_kullanici = input("Yeni kullanici adi: ")
-    yeni_parola = input("Yeni parola: ")
-
-    if not guvenlik_testi(yeni_parola):
-        print("Yeni parola guvenli degil.")
-        return
-
-    veriler[site] = {
-        "kullanici": yeni_kullanici,
-        "parola_hash": hashle(yeni_parola),
-        "guvenlik_puani": parola_puani(yeni_parola)
-    }
-
-    verileri_kaydet(veriler)
-    print("Kayit guncellendi.")
-
-def json_goster():
-    veriler = verileri_yukle()
-    print(json.dumps(veriler, indent=4, ensure_ascii=False))
-
-def uygulama():
-    sistem_kurulum()
-
-    if not giris_ekrani():
-        return
-
-    while True:
-        print("\n--- Parola Yoneticisi ---")
-        print("1. Kayit Ekle")
-        print("2. Kayitlari Listele")
-        print("3. Kayit Sil")
-        print("4. Kayit Guncelle")
-        print("5. JSON Ciktisini Goster")
-        print("6. Cikis")
-
-        secim = input("Islem secin: ")
-
-        if secim == "1":
-            kayit_ekle()
-        elif secim == "2":
-            kayitlari_listele()
-        elif secim == "3":
-            kayit_sil()
-        elif secim == "4":
-            kayit_guncelle()
-        elif secim == "5":
-            json_goster()
-        elif secim == "6":
-            print("Program kapatildi.")
-            break
+        if not os.path.exists(MASTER_DOSYA):
+            tk.Label(self.pencere, text="İlk kurulum için ana şifre belirleyin").pack()
+            self.sifre_giris = tk.Entry(self.pencere, show="*", width=30)
+            self.sifre_giris.pack(pady=10)
+            tk.Button(self.pencere, text="Ana Şifre Oluştur", command=self.ana_sifre_olustur).pack(pady=10)
         else:
-            print("Gecersiz secim.")
+            tk.Label(self.pencere, text="Ana şifreyi girin").pack()
+            self.sifre_giris = tk.Entry(self.pencere, show="*", width=30)
+            self.sifre_giris.pack(pady=10)
+            tk.Button(self.pencere, text="Giriş Yap", command=self.giris_yap).pack(pady=10)
 
-if __name__ == "__main__":
-    uygulama()
+    def ana_sifre_olustur(self):
+        sifre = self.sifre_giris.get()
+
+        if not guvenlik_testi(sifre):
+            messagebox.showerror("Hata", "Ana şifre güçlü değil. En az 8 karakter, büyük harf, küçük harf, rakam ve özel karakter içermelidir.")
+            return
+
+        with open(MASTER_DOSYA, "w", encoding="utf-8") as f:
+            f.write(hashle(sifre))
+
+        messagebox.showinfo("Başarılı", "Ana şifre oluşturuldu.")
+        self.giris_ekrani()
+
+    def giris_yap(self):
+        sifre = self.sifre_giris.get()
+
+        with open(MASTER_DOSYA, "r", encoding="utf-8") as f:
+            kayitli_hash = f.read()
+
+        if hashle(sifre) == kayitli_hash:
+            messagebox.showinfo("Başarılı", "Giriş başarılı.")
+            self.ana_menu()
+        else:
+            self.giris_hakki -= 1
+            if self.giris_hakki == 0:
+                messagebox.showerror("Hata", "Giriş hakkınız bitti. Program kapanıyor.")
+                self.pencere.destroy()
+            else:
+                messagebox.showwarning("Hatalı Şifre", f"Hatalı şifre. Kalan hak: {self.giris_hakki}")
+
+    def ana_menu(self):
+        self.temizle()
+
+        tk.Label(self.pencere, text="Parola Yöneticisi", font=("Arial", 16, "bold")).pack(pady=10)
+
+        form = tk.Frame(self.pencere)
+        form.pack(pady=10)
+
+        tk.Label(form, text="Site Adı:").grid(row=0, column=0, padx=5, pady=5)
+        self.site_entry = tk.Entry(form, width=30)
+        self.site_entry.grid(row=0, column=1, padx=5, pady=5)
+
+        tk.Label(form, text="Kullanıcı Adı:").grid(row=1, column=0, padx=5, pady=5)
+        self.kullanici_entry = tk.Entry(form, width=30)
+        self.kullanici_entry.grid(row=1, column=1, padx=5, pady=5)
+
+        tk.Label(form, text="Parola:").grid(row=2, column=0, padx=5, pady=5)
+        self.parola_entry = tk.Entry(form, width=30, show="*")
+        self.parola_entry.grid(row=2, column=1, padx=5, pady=5)
+
+        butonlar = tk.Frame(self.pencere)
+        butonlar.pack(pady=10)
+
+        tk.Button(butonlar, text="Kayıt Ekle", width=15, command=self.kayit_ekle).grid(row=0, column=0, padx=5, pady=5)
+        tk.Button(butonlar, text="Listele", width=15, command=self.kayitlari_listele).grid(row=0, column=1, padx=5, pady=5)
+        tk.Button(butonlar, text="Güncelle", width=15, command=self.kayit_guncelle).grid(row=1, column=0, padx=5, pady=5)
+        tk.Button(butonlar, text="Sil", width=15, command=self.kayit_sil).grid(row=1, column=1, padx=5, pady=5)
+        tk.Button(butonlar, text="JSON Göster", width=15, command=self.json_goster).grid(row=2, column=0, padx=5, pady=5)
+        tk.Button(butonlar, text="Çıkış", width=15, command=self.pencere.destroy).grid(row=2, column=1, padx=5, pady=5)
+
+        self.sonuc = tk.Text(self.pencere, width=75, height=12)
+        self.sonuc.pack(pady=10)
+
+    def alanlari_temizle(self):
+        self.site_entry.delete(0, tk.END)
+        self.kullanici_entry.delete(0, tk.END)
+        self.parola_entry.delete(0, tk.END)
+
+    def kayit_ekle(self):
+        site = self.site_entry.get()
+        kullanici = self.kullanici_entry.get()
+        parola = self.parola_entry.get()
+
+        if site == "" or kullanici == "" or parola == "":
+            messagebox.showerror("Hata", "Tüm alanları doldurun.")
+            return
+
+        veriler = verileri_yukle()
+
+        if site in veriler:
+            messagebox.showwarning("Uyarı", "Bu site zaten kayıtlı. Güncelleme yapabilirsiniz.")
+            return
+
+        if not guvenlik_testi(parola):
+            messagebox.showerror("Hata", "Parola güçlü değil.")
+            return
+
+        veriler[site] = {
+            "kullanici": kullanici,
+            "parola_hash": hashle(parola),
+            "guvenlik_puani": parola_puani(parola)
+        }
+
+        verileri_kaydet(veriler)
+        messagebox.showinfo("Başarılı", "Kayıt eklendi.")
+        self.alanlari_temizle()
+        self.kayitlari_listele()
+
+    def kayitlari_listele(self):
+        veriler = verileri_yukle()
+        self.sonuc.delete("1.0", tk.END)
+
+        if not veriler:
+            self.sonuc.insert(tk.END, "Kayıt bulunamadı.")
+            return
+
+        for site, bilgi in veriler.items():
+            self.sonuc.insert(tk.END, f"Site: {site}\n")
+            self.sonuc.insert(tk.END, f"Kullanıcı: {bilgi['kullanici']}\n")
+            self.sonuc.insert(tk.END, "Parola: Gizli olarak hashlenmiştir\n")
+            self.sonuc.insert(tk.END, f"Güvenlik Puanı: {bilgi['guvenlik_puani']}\n")
+            self.sonuc.insert(tk.END, "-" * 40 + "\n")
+
+    def kayit_guncelle(self):
+        site = self.site_entry.get()
+        kullanici = self.kullanici_entry.get()
+        parola = self.parola_entry.get()
+
+        if site == "" or kullanici == "" or parola == "":
+            messagebox.showerror("Hata", "Güncellemek için tüm alanları doldurun.")
+            return
+
+        veriler = verileri_yukle()
+
+        if site not in veriler:
+            messagebox.showerror("Hata", "Bu siteye ait kayıt bulunamadı.")
+            return
+
+        if not guvenlik_testi(parola):
+            messagebox.showerror("Hata", "Yeni parola güçlü değil.")
+            return
+
+        veriler[site] = {
+            "kullanici": kullanici,
+            "parola_hash": hashle(parola),
+            "guvenlik_puani": parola_puani(parola)
+        }
+
+        verileri_kaydet(veriler)
+        messagebox.showinfo("Başarılı", "Kayıt güncellendi.")
+        self.alanlari_temizle()
+        self.kayitlari_listele()
+
+    def kayit_sil(self):
+        site = self.site_entry.get()
+
+        if site == "":
+            messagebox.showerror("Hata", "Silmek için site adını girin.")
+            return
+
+        veriler = verileri_yukle()
+
+        if site in veriler:
+            del veriler[site]
+            verileri_kaydet(veriler)
+            messagebox.showinfo("Başarılı", "Kayıt silindi.")
+            self.alanlari_temizle()
+            self.kayitlari_listele()
+        else:
+            messagebox.showerror("Hata", "Kayıt bulunamadı.")
+
+    def json_goster(self):
+        veriler = verileri_yukle()
+        self.sonuc.delete("1.0", tk.END)
+        self.sonuc.insert(tk.END, json.dumps(veriler, indent=4, ensure_ascii=False))
+
+pencere = tk.Tk()
+uygulama = ParolaYoneticisi(pencere)
+pencere.mainloop()
